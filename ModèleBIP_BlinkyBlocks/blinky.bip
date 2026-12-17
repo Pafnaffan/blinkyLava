@@ -1,0 +1,344 @@
+@cpp(src="printing.cpp,blinky_processes.cpp",include="printing.hpp,blinky_processes.hpp")
+// Compile with options :
+// --gencpp-follow-used-package 
+// --gencpp-cc-I .
+
+package blinky
+
+    extern data type CppOutStream
+    extern function emptyFile(string)
+    extern function CppOutStream openStream(string)
+
+    extern function printInStream(CppOutStream, string) // adds the string to the stream as-is
+    extern function printInStream(CppOutStream, float) // adds the number preceded by a space
+    extern function printInStream(CppOutStream, int) // adds the number preceded by a space
+
+    extern function closeStream(CppOutStream)
+
+
+    extern function float cast_as_float(int)
+    extern function init_process(int rx1,int rx2,int rx3,int rx4,int rx5,int rx6,
+                                int tx1,int tx2,int tx3,int tx4,int tx5,int tx6,
+                                int r, int g, int b, int sound)
+    extern function loop_process(int rx1,int rx2,int rx3,int rx4,int rx5,int rx6,
+                                int tx1,int tx2,int tx3,int tx4,int tx5,int tx6,
+                                int r, int g, int b, int sound)
+
+    port type blinkyport_rcv_t(int rx1, int rx2, int rx3, int rx4, int rx5, int rx6)
+    port type blinkyport_snd_t(int tx1, int tx2, int tx3, int tx4, int tx5, int tx6)
+
+    port type port1int_t(int v)
+    port type internal_port_t()
+
+    connector type flow1int_t(port1int_t src, port1int_t target)
+        define src target
+        on src target down {
+            target.v = src.v;
+        }
+    end
+
+    connector type flow6x1to1x6int_t(
+        port1int_t s1,
+        port1int_t s2,
+        port1int_t s3,
+        port1int_t s4,
+        port1int_t s5,
+        port1int_t s6,
+        blinkyport_rcv_t r 
+    )
+        define s1 s2 s3 s4 s5 s6 r
+        on s1 s2 s3 s4 s5 s6 r down {
+            r.rx1 = s1.v;
+            r.rx2 = s2.v;
+            r.rx3 = s3.v;
+            r.rx4 = s4.v;
+            r.rx5 = s5.v;
+            r.rx6 = s6.v;
+        }
+    end
+
+    connector type flow1x6to6x1int_t(
+        blinkyport_snd_t s,
+        port1int_t r1,
+        port1int_t r2,
+        port1int_t r3,
+        port1int_t r4,
+        port1int_t r5,
+        port1int_t r6
+    )
+        define r1 r2 r3 r4 r5 r6 s
+        on r1 r2 r3 r4 r5 r6 s down {
+            r1.v = s.tx1;
+            r2.v = s.tx2;
+            r3.v = s.tx3;
+            r4.v = s.tx4;
+            r5.v = s.tx5;
+            r6.v = s.tx6;
+        }
+    end
+
+    atom type serialRX_t()
+        data int rx_value
+        export port port1int_t to_device(rx_value)
+        export port port1int_t from_ext(rx_value)
+
+        place EMPTY, FULL
+
+        initial to EMPTY
+
+        on from_ext from EMPTY to FULL
+        on to_device from FULL to EMPTY
+    end
+
+    atom type serialTX_t()
+        data int tx_value
+        export port port1int_t from_device(tx_value)
+        export port port1int_t to_ext(tx_value)
+
+        place EMPTY, FULL
+
+        initial to EMPTY
+
+        on from_device from EMPTY to FULL
+        on to_ext from FULL to EMPTY
+    end
+
+    compound type serialport_t()
+        component serialRX_t rx()
+        component serialTX_t tx()
+
+        export port rx.from_ext as rx
+        export port rx.to_device as device_input
+        export port tx.from_device as device_output
+        export port tx.to_ext as tx
+    end
+
+    // Atom type below is the 1 automaton version of
+    // the compound described just above
+
+    // atom type serialport_t()
+    //     // This model of RX/TX serial port implies 
+    //     // a data that has been received must
+    //     // be interpreted before another data
+    //     // is received (no buffering/stacking/overriding)
+    //     // otherwise, the component triggers a deadlock
+    //     data int rx_value
+    //     data int tx_value
+
+    //     port internal_port_t p()
+
+    //     export port port1int_t device_output(tx_value)
+    //     export port port1int_t tx(tx_value)
+
+    //     export port port1int_t device_input(rx_value)
+    //     export port port1int_t rx(rx_value)
+        
+    //     place HAS_NO_DATA, HAS_IN, HAS_OUT, HAS_IN_OUT, HAS_IN_MUST_SEND, HAS_OUT_MUST_SEND
+
+    //     initial to HAS_NO_DATA
+
+    //     on device_output from HAS_NO_DATA to HAS_IN
+    //     on rx from HAS_NO_DATA to HAS_OUT
+    //     on device_output from HAS_OUT to HAS_IN_OUT
+    //     on rx from HAS_IN to HAS_IN_OUT
+    //     on device_input from HAS_IN_OUT to HAS_OUT_MUST_SEND
+    //     on tx from HAS_IN_OUT to HAS_IN_MUST_SEND
+    //     on device_input from HAS_OUT_MUST_SEND to HAS_NO_DATA
+    //     on tx from HAS_IN_MUST_SEND to HAS_NO_DATA
+    //     on tx from HAS_IN to HAS_NO_DATA
+    //     on device_input from HAS_OUT to HAS_NO_DATA
+    //     on rx from HAS_IN_MUST_SEND to HAS_IN_OUT
+    //     on device_output from HAS_OUT_MUST_SEND to HAS_IN_OUT
+    // end
+
+    atom type microphone_t()
+        data int sound
+        export port port1int_t external_sound(sound)
+        export port port1int_t transmission(sound)
+
+        place LISTEN, TRANSMIT
+
+        initial to LISTEN do {
+            sound = -1;
+        }
+        on external_sound from LISTEN to TRANSMIT
+        on transmission from TRANSMIT to LISTEN
+    end
+
+    atom type led_t()
+        data int r
+        data int g
+        data int b
+
+        export port port1int_t receive_r(r)
+        export port port1int_t receive_g(g)
+        export port port1int_t receive_b(b)
+        export port port1int_t light_r(r)
+        export port port1int_t light_g(g)
+        export port port1int_t light_b(b)
+
+        place RCV_R, RCV_G, RCV_B, LIGHT_R, LIGHT_G, LIGHT_B
+
+        initial to RCV_R do {
+            r = 0;
+            g = 0;
+            b = 0;
+        }
+        on receive_r from RCV_R to RCV_G
+        on receive_g from RCV_G to RCV_B
+        on receive_b from RCV_B to LIGHT_R
+        on light_r from LIGHT_R to LIGHT_G
+        on light_g from LIGHT_G to LIGHT_B
+        on light_r from LIGHT_B to RCV_R
+    end
+
+    atom type mcu_t(int x, int y, int z, bool starts)
+        
+        data int nb_loops
+
+        data CppOutStream fileStream
+
+        data int rx1 
+        data int rx2 
+        data int rx3 
+        data int rx4 
+        data int rx5 
+        data int rx6
+
+        data int tx1 
+        data int tx2 
+        data int tx3 
+        data int tx4 
+        data int tx5 
+        data int tx6 
+
+        data int r // char type doesn't exist in BIP
+        data int g // such type could be added with
+        data int b // cpp import (not done here)
+
+        data int sound
+
+        port internal_port_t p()
+        
+        export port port1int_t led_r(r)
+        export port port1int_t led_g(g)
+        export port port1int_t led_b(b)
+
+        export port port1int_t microphone(sound)
+
+        export port blinkyport_rcv_t big_rx(rx1,rx2,rx3,rx4,rx5,rx6)
+        export port blinkyport_snd_t big_tx(tx1,tx2,tx3,tx4,tx5,tx6)
+
+        place IDLE, SOUND_RCVD, DATA_RCVD, PROCESS_DONE, LED_R_SENT, LED_G_SENT, LED_B_SENT, DATA_SENT, FINISHED
+
+        initial to IDLE do {
+
+            nb_loops = 0;
+            fileStream = openStream("data.csv");
+            printInStream(fileStream, "x y z r g b t\n");
+
+            init_process(rx1, rx2, rx3, rx4, rx5, rx6,
+                        tx1, tx2, tx3, tx4, tx5, tx6,
+                        r,  g,  b,  sound);
+        }
+
+        on microphone from IDLE to SOUND_RCVD provided (!starts)
+        on led_r from IDLE to LED_R_SENT provided (starts)
+        on big_rx from SOUND_RCVD to DATA_RCVD
+        
+        on p from DATA_RCVD to PROCESS_DONE do {
+            loop_process(rx1, rx2, rx3, rx4, rx5, rx6,
+                        tx1, tx2, tx3, tx4, tx5, tx6,
+                        r,  g,  b,  sound);
+        }
+        
+        on led_r from PROCESS_DONE to LED_R_SENT
+        
+        on led_g from LED_R_SENT to LED_G_SENT
+
+        on led_b from LED_G_SENT to LED_B_SENT
+
+        on big_tx from LED_B_SENT to DATA_SENT
+
+        on microphone from DATA_SENT to SOUND_RCVD provided (nb_loops<100) do {
+
+            // printing coordinate
+            printInStream(fileStream,x);
+            printInStream(fileStream,y);
+            printInStream(fileStream,z);
+
+            // printing colors
+            printInStream(fileStream, cast_as_float(r)/255);
+            printInStream(fileStream, cast_as_float(g)/255);
+            printInStream(fileStream, cast_as_float(b)/255);
+            
+            // printing time
+            printInStream(fileStream, nb_loops);
+            printInStream(fileStream, "\n");
+            nb_loops = nb_loops + 1;
+        }
+
+        on microphone from DATA_SENT to FINISHED provided (nb_loops>=100) do {
+            closeStream(fileStream);
+        }
+
+    end
+
+    compound type BlinkyBlock(int x, int y, int z, bool starts)
+        component mcu_t mcu(x,y,z, starts)
+        component led_t led()
+        component microphone_t microphone()
+        component serialport_t port1()
+        component serialport_t port2()
+        component serialport_t port3()
+        component serialport_t port4()
+        component serialport_t port5()
+        component serialport_t port6()
+
+        connector flow1x6to6x1int_t mcu2ports(
+            mcu.big_tx, 
+            port1.device_output,
+            port2.device_output,
+            port3.device_output,
+            port4.device_output,
+            port5.device_output,
+            port6.device_output
+        )
+
+        connector flow6x1to1x6int_t ports2mcu(
+            port1.device_input,
+            port2.device_input,
+            port3.device_input,
+            port4.device_input,
+            port5.device_input,
+            port6.device_input,
+            mcu.big_rx
+        )
+
+        connector flow1int_t microphone2mcu(microphone.transmission, mcu.microphone)
+        connector flow1int_t mcu2led_r(mcu.led_r, led.receive_r)
+        connector flow1int_t mcu2led_g(mcu.led_g, led.receive_g)
+        connector flow1int_t mcu2led_b(mcu.led_b, led.receive_b)
+
+        export port led.light_r as r
+        export port led.light_g as g
+        export port led.light_b as b
+
+        export port microphone.external_sound as sound_measured
+
+        export port port1.rx as rx1
+        export port port2.rx as rx2
+        export port port3.rx as rx3
+        export port port4.rx as rx4
+        export port port5.rx as rx5
+        export port port6.rx as rx6
+
+        export port port1.tx as tx1
+        export port port2.tx as tx2
+        export port port3.tx as tx3
+        export port port4.tx as tx4
+        export port port5.tx as tx5
+        export port port6.tx as tx6
+
+    end
+end

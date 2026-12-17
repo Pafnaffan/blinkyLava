@@ -1,0 +1,111 @@
+
+package multiple_blinkies
+
+    use blinky // other package describing a quite exhaustive model of blinky block
+
+    connector type intstopper_t(port1int_t p)
+        define p
+        on p down {
+            p.v = 0; // default value read when nothing is connected to the serial port is zero
+        }
+    end
+
+    compound type singleBlinky()
+        component BlinkyBlock bb1(0,0,0,false)
+        
+        connector intstopper_t stop_bb1_rx1( bb1.rx1)
+        connector intstopper_t stop_bb1_tx1( bb1.tx1)
+        connector intstopper_t stop_bb1_rx2( bb1.rx2)
+        connector intstopper_t stop_bb1_tx2( bb1.tx2)
+        connector intstopper_t stop_bb1_rx3( bb1.rx3)
+        connector intstopper_t stop_bb1_tx3( bb1.tx3)
+        connector intstopper_t stop_bb1_rx4( bb1.rx4)
+        connector intstopper_t stop_bb1_tx4( bb1.tx4)
+        connector intstopper_t stop_bb1_rx5( bb1.rx5)
+        connector intstopper_t stop_bb1_tx5( bb1.tx5)
+        connector intstopper_t stop_bb1_rx6( bb1.rx6)
+        connector intstopper_t stop_bb1_tx6( bb1.tx6)
+
+        connector intstopper_t stop_bb1_led_r(bb1.r)
+        connector intstopper_t stop_bb1_led_g(bb1.g)
+        connector intstopper_t stop_bb1_led_b(bb1.b)
+
+        connector intstopper_t stop_bb1_mic(bb1.sound_measured)
+    end
+
+    compound type ThreeBlinkiesInLine()
+        // Blinkies alternate between reading and writing on their ports
+        // so if we want to avoid deadlock, each blinky must have its
+        // neighbors reading when it writes and writing when  read.
+        component BlinkyBlock bb1(0,0,0,true)
+        component BlinkyBlock bb2(1,0,0,false)
+        component BlinkyBlock bb3(2,0,0,true)
+
+        // Only using serial port 2 of bb1 
+        // Only using serial ports 1 and 2 of bb2
+        // Only using serial port 1 of bb3
+        connector flow1int_t bb1_bb2(bb1.tx2,bb2.rx1)
+        connector flow1int_t bb2_bb1(bb2.tx1,bb1.rx2)
+
+        connector flow1int_t bb2_bb3(bb2.tx2,bb3.rx1)
+        connector flow1int_t bb3_bb2(bb3.tx1,bb2.rx2)
+
+        // Plugging all the other ports of the 
+        // Blinky block interface to resetting
+        // connectors
+
+        connector intstopper_t stop_bb1_rx1( bb1.rx1)
+        connector intstopper_t stop_bb1_tx1( bb1.tx1)
+        connector intstopper_t stop_bb1_rx3( bb1.rx3)
+        connector intstopper_t stop_bb1_tx3( bb1.tx3)
+        connector intstopper_t stop_bb1_rx4( bb1.rx4)
+        connector intstopper_t stop_bb1_tx4( bb1.tx4)
+        connector intstopper_t stop_bb1_rx5( bb1.rx5)
+        connector intstopper_t stop_bb1_tx5( bb1.tx5)
+        connector intstopper_t stop_bb1_rx6( bb1.rx6)
+        connector intstopper_t stop_bb1_tx6( bb1.tx6)
+        
+        connector intstopper_t stop_bb2_rx3( bb2.rx3)
+        connector intstopper_t stop_bb2_tx3( bb2.tx3)
+        connector intstopper_t stop_bb2_rx4( bb2.rx4)
+        connector intstopper_t stop_bb2_tx4( bb2.tx4)
+        connector intstopper_t stop_bb2_rx5( bb2.rx5)
+        connector intstopper_t stop_bb2_tx5( bb2.tx5)
+        connector intstopper_t stop_bb2_rx6( bb2.rx6)
+        connector intstopper_t stop_bb2_tx6( bb2.tx6)
+
+        connector intstopper_t stop_bb3_rx2( bb3.rx2)
+        connector intstopper_t stop_bb3_tx2( bb3.tx2)
+        connector intstopper_t stop_bb3_rx3( bb3.rx3)
+        connector intstopper_t stop_bb3_tx3( bb3.tx3)
+        connector intstopper_t stop_bb3_rx4( bb3.rx4)
+        connector intstopper_t stop_bb3_tx4( bb3.tx4)
+        connector intstopper_t stop_bb3_rx5( bb3.rx5)
+        connector intstopper_t stop_bb3_tx5( bb3.tx5)
+        connector intstopper_t stop_bb3_rx6( bb3.rx6)
+        connector intstopper_t stop_bb3_tx6( bb3.tx6)
+
+        // also pluging led and microphone ports 
+        // to resetting connectors because
+        // no need to connect to other models
+
+        connector intstopper_t stop_bb1_led_r(bb1.r)
+        connector intstopper_t stop_bb1_led_g(bb1.g)
+        connector intstopper_t stop_bb1_led_b(bb1.b)
+
+        connector intstopper_t stop_bb2_led_r(bb2.r)
+        connector intstopper_t stop_bb2_led_g(bb2.g)
+        connector intstopper_t stop_bb2_led_b(bb2.b)
+
+        connector intstopper_t stop_bb3_led_r(bb3.r)
+        connector intstopper_t stop_bb3_led_g(bb3.g)
+        connector intstopper_t stop_bb3_led_b(bb3.b)
+
+
+        connector intstopper_t stop_bb1_mic(bb1.sound_measured)
+        connector intstopper_t stop_bb2_mic(bb2.sound_measured)
+        connector intstopper_t stop_bb3_mic(bb3.sound_measured)
+
+    end
+
+end
